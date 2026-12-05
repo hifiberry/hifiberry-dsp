@@ -81,6 +81,16 @@ class TestLgSoundSyncApi(unittest.TestCase):
 
         self.assertFalse(self.status()["enabled"])
 
+    def test_choice_can_be_saved_before_the_state_directory_exists(self):
+        self.state_file = os.path.join(os.path.dirname(self.state_file),
+                                       "hifiberry", "lgsoundsync.json")
+        self.start_sound_sync()
+
+        self.assertEqual(self.switch(True).status_code, 200)
+        self.start_sound_sync()
+
+        self.assertTrue(self.status()["enabled"])
+
     def test_command_line_flag_applies_until_something_is_saved(self):
         self.start_sound_sync(enabled_by_default=True)
 

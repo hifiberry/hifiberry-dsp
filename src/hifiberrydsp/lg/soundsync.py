@@ -70,6 +70,7 @@ class SoundSync(Thread):
         self.daemon = True
 
     def set_enabled(self, enabled):
+        os.makedirs(os.path.dirname(self.state_file), exist_ok=True)
         # Replaced in one step, so a reader never sees half a file
         temporary_file = self.state_file + ".tmp"
         with open(temporary_file, "w") as state:
