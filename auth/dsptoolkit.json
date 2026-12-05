@@ -4,6 +4,6 @@
   { "tier":"ok","methods":["GET"],"paths":[
     "/hardware/dsp","/metadata","/memory/**","/register/**","/cache",
     "/dspprofile","/profiles/metadata","/checksum","/program-info","/filters",
-    "/presets","/presets/*"] },
+    "/presets","/presets/*","/lgsoundsync"] },
   { "tier":"ok","methods":["POST"],"paths":["/frequency-response"] },
   { "tier":"risky","methods":["*"],"paths":["/**"] } ]}

@@ -1414,17 +1414,16 @@ class SigmaTCPServerMain():
             logging.info("not using ALSA volume control")
             self.alsa_mixer_name = None
 
-        if params["lgsoundsync"]:
-            try:
-                logging.info("initializing LG Sound Sync")
-                SigmaTCPHandler.lgsoundsync = SoundSync()
-                SigmaTCPHandler.lgsoundsync.start()
-                SigmaTCPHandler.update_lgsoundsync()
-            except Exception as e:
-                logging.exception(e)
-        else:
-            logging.info("not enabling LG Sound Sync")
-            
+        try:
+            logging.info("initializing LG Sound Sync")
+            # Always started, so the REST API can switch it on and off
+            SigmaTCPHandler.lgsoundsync = SoundSync(
+                enabled_by_default=params["lgsoundsync"])
+            SigmaTCPHandler.lgsoundsync.start()
+            SigmaTCPHandler.update_lgsoundsync()
+        except Exception as e:
+            logging.exception(e)
+
         if this.notify_on_updates is not None:
             logging.info("Sending notifies on program updates to %s",
                          this.notify_on_updates)
