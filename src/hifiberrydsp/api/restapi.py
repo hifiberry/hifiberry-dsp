@@ -519,6 +519,29 @@ def get_hardware_info():
         return jsonify({"error": str(e)}), 500
 
 
+@app.route('/lgsoundsync', methods=['GET', 'POST'])
+def lg_sound_sync():
+    """
+    Read or change whether the LG TV volume is applied to the DSP
+
+    POST expects {"enabled": true|false}. "supported" is false if the DSP
+    program has no volume register.
+    """
+    from hifiberrydsp.server.sigmatcp import SigmaTCPHandler
+    sound_sync = SigmaTCPHandler.lgsoundsync
+    if sound_sync is None:
+        return jsonify({"enabled": False, "supported": False})
+
+    if request.method == 'POST':
+        data = request.get_json(silent=True)
+        enabled = data.get('enabled') if isinstance(data, dict) else None
+        if not isinstance(enabled, bool):
+            return jsonify({"error": "'enabled' must be true or false"}), 400
+        sound_sync.set_enabled(enabled)
+
+    return jsonify({"enabled": sound_sync.enabled,
+                    "supported": sound_sync.volume_register is not None})
+
 @app.route('/profiles', methods=['GET'])
 def list_dsp_profiles():
     """
