@@ -1,3 +1,14 @@
+hifiberry-dsp (1.5.11) stable; urgency=medium
+
+  * XmlProfile.samplerate() read only the "samplerate" metadata key, but
+    current profiles use "sampleRate", so it returned 48000 for all of
+    them. On the 96 kHz DSP add-on profiles the REST API reported 48000
+    and filters were designed for the wrong rate. It now reads
+    "sampleRate" and falls back to "samplerate" (#105, reported in
+    hifiberry/dspprofiles#5).
+
+ -- HiFiBerry <support@hifiberry.com>  Mon, 14 Dec 2026 10:48:15 +0100
+
 hifiberry-dsp (1.5.10) stable; urgency=medium
 
   * LG Sound Sync can be switched on and off while sigmatcpserver runs:
