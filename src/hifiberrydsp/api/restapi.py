@@ -1290,13 +1290,16 @@ def get_xml_profile_data():
                 return jsonify({"error": "Content-Type must be application/json, application/xml, or text/xml"}), 400
             
             # Write the profile to EEPROM
-            from hifiberrydsp.hardware.adau145x import Adau145x
+            from hifiberrydsp.hardware.adau145x import Adau145x, DspNotRespondingError
             
             # Invalidate cache before writing
             invalidate_cache()
             
             # Write the EEPROM content
-            result = Adau145x.write_eeprom_content(xml_content)
+            try:
+                result = Adau145x.write_eeprom_content(xml_content)
+            except DspNotRespondingError as e:
+                return jsonify({"status": "error", "message": str(e)}), 503
             
             if not result:
                 return jsonify({"status": "error", "message": "Failed to write profile to EEPROM"}), 500

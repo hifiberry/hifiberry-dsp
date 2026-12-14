@@ -31,6 +31,10 @@ from hifiberrydsp.hardware.spi import SpiHandler
 LSB_SIGMA = float(1) / math.pow(2, 23)
 
 
+class DspNotRespondingError(Exception):
+    """The DSP does not answer on SPI, so nothing can be written to it."""
+
+
 class Adau145x():
 
     DECIMAL_LEN = 4
@@ -913,6 +917,18 @@ class Adau145x():
             return None
 
     @staticmethod
+    def dsp_responds():
+        """
+        True if the DSP answers on SPI.
+
+        The soft reset register reads 1 on a DSP that is out of reset,
+        whether or not a program runs. A DSP that tried to boot from a
+        broken EEPROM does not answer at all and every read returns zeros.
+        """
+        return list(Adau145x.read_memory(Adau145x.RESET_REGISTER,
+                                         Adau145x.REGISTER_WORD_LENGTH)) == [0, 1]
+
+    @staticmethod
     def _eeprom_wait_after(paramname):
         """Seconds to wait after a profile write action with this ParamName."""
         if "g_Erase" in paramname:
@@ -961,6 +977,15 @@ class Adau145x():
             # reads, which stop and restart the core) can leave the EEPROM
             # half written. Hold the bus until the core runs again.
             with SpiHandler.lock:
+                # Erasing a DSP that does not answer cannot work, and the
+                # failure would only show as an empty checksum a minute
+                # later (#87).
+                if not Adau145x.dsp_responds():
+                    raise DspNotRespondingError(
+                        "The DSP does not respond. If the board has a "
+                        "self-boot jumper, remove it, power-cycle and "
+                        "write the profile again.")
+
                 Adau145x.clear_checksum_cache()
                 Adau145x.kill_dsp()
 
@@ -998,6 +1023,9 @@ class Adau145x():
                     xmldata = xmldata.encode("utf-8")
                 dspprogram.write(xmldata)
 
+        except DspNotRespondingError as e:
+            logging.error("Not writing the EEPROM: %s", e)
+            raise
         except Exception as e:
             logging.error("Exception during EEPROM write: %s", e)
             logging.exception(e)

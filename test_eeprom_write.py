@@ -62,22 +62,30 @@ def profile_xml():
 
 
 class FakeSpi:
-    """Records every SPI write as (address, first payload byte)."""
+    """Records every SPI write as (address, first payload byte).
 
-    def __init__(self, events):
+    A responding DSP reads 1 from the soft reset register; a silent one,
+    such as after a failed self-boot, reads only zeros.
+    """
+
+    def __init__(self, events, responding=True):
         self.events = events
+        self.responding = responding
 
     def xfer(self, request):
         address = (request[1] << 8) | request[2]
         if request[0] == 0:
             self.events.append(("write", address))
             return [0] * len(request)
-        return [0] * len(request)
+        response = [0] * len(request)
+        if self.responding and address == PROBE_ADDR and len(request) >= 5:
+            response[4] = 1
+        return response
 
     xfer2 = xfer
 
 
-class EepromWriteTestCase(unittest.TestCase):
+class SpiFixture(unittest.TestCase):
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
@@ -114,6 +122,9 @@ class EepromWriteTestCase(unittest.TestCase):
                 break
             total += event[1]
         return total
+
+
+class EepromWriteTestCase(SpiFixture):
 
     def test_other_spi_users_wait_until_the_write_is_done(self):
         result = {}
@@ -166,6 +177,26 @@ class EepromWriteTestCase(unittest.TestCase):
         self.assertEqual(self.waits_after(0x6200), 0)
 
 
+class SilentDspTestCase(SpiFixture):
+    """A DSP that does not answer must not be erased (#87)."""
+
+    def setUp(self):
+        super().setUp()
+        SpiHandler.spi = FakeSpi(self.events, responding=False)
+
+    def test_nothing_is_written(self):
+        with mock.patch("time.sleep", lambda s: None):
+            with self.assertRaises(adau145x_module.DspNotRespondingError):
+                Adau145x.write_eeprom_content(profile_xml())
+        self.assertEqual([e for e in self.events if e[0] == "write"], [])
+
+    def test_responding_dsp_is_detected(self):
+        SpiHandler.spi = FakeSpi(self.events)
+        self.assertTrue(Adau145x.dsp_responds())
+        SpiHandler.spi = FakeSpi(self.events, responding=False)
+        self.assertFalse(Adau145x.dsp_responds())
+
+
 class DspProfileEndpointTestCase(unittest.TestCase):
 
     def setUp(self):
@@ -205,6 +236,16 @@ class DspProfileEndpointTestCase(unittest.TestCase):
         self.assertEqual(body["status"], "error")
         self.assertFalse(body["match"])
         self.assertIn("checksums", body)
+
+    def test_silent_dsp_is_reported_with_a_hint(self):
+        with mock.patch.object(
+                Adau145x, "write_eeprom_content",
+                side_effect=adau145x_module.DspNotRespondingError("jumper")):
+            response = self.client.post('/dspprofile', json={"file": self.profile})
+        body = response.get_json()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(body["status"], "error")
+        self.assertEqual(body["message"], "jumper")
 
     def test_match_is_success(self):
         response = self.post({"sha1": "bbbb", "md5": "aaaa"})

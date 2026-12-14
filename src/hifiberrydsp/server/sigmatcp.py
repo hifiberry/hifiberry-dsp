@@ -658,7 +658,10 @@ class SigmaTCPHandler(BaseRequestHandler):
     @staticmethod
     def write_eeprom_content(xmldata):
         logging.info("writing XML file through Adau145x implementation")
-        result = adau145x.Adau145x.write_eeprom_content(xmldata)
+        try:
+            result = adau145x.Adau145x.write_eeprom_content(xmldata)
+        except adau145x.DspNotRespondingError:
+            result = False
         
         # After the EEPROM write is done, set internal state as needed
         if result:  # Success
