@@ -1,3 +1,13 @@
+hifiberry-dsp (1.5.10) stable; urgency=medium
+
+  * LG Sound Sync can be switched on and off while sigmatcpserver runs:
+    GET and POST /lgsoundsync, with the choice saved in
+    /var/lib/hifiberry/lgsoundsync.json. --lgsoundsync now only sets the
+    default until a choice is saved. The GET is in the ok auth tier, the
+    POST stays risky (#103, kulek1).
+
+ -- HiFiBerry <support@hifiberry.com>  Mon, 14 Dec 2026 10:20:04 +0100
+
 hifiberry-dsp (1.5.9) stable; urgency=medium
 
   * src/bin/sigmatcpserver carried a GPLv3 header although the toolkit is
