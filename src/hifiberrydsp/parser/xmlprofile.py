@@ -351,10 +351,16 @@ class XmlProfile():
         beometa["metadata"] = md_new
 
     def samplerate(self):
-        try:
-            return int(self.get_meta("samplerate"))
-        except TypeError:
-            return 48000
+        # Profiles spell the key two ways: current ones use "sampleRate",
+        # older ones "samplerate". get_meta() matches the key exactly, so
+        # reading only the old spelling returned 48000 for every current
+        # profile, 96 kHz ones included.
+        for name in (ATTRIBUTE_SAMPLERATE_CAP, ATTRIBUTE_SAMPLERATE):
+            try:
+                return int(self.get_meta(name))
+            except (TypeError, ValueError):
+                continue
+        return 48000
 
     def write_xml(self, filename):
         outfile = open(filename, "w")
