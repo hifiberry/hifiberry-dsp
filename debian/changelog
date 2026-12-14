@@ -1,3 +1,14 @@
+hifiberry-dsp (1.5.12) stable; urgency=medium
+
+  * Writing a DSP profile to the EEPROM first checks that the DSP answers
+    on SPI. After a failed self-boot it does not, and the write used to
+    erase and write blind for about a minute before failing with an empty
+    checksum. Now nothing is written: POST /dspprofile returns 503 with a
+    hint to remove the self-boot jumper and power-cycle, and the SigmaTCP
+    write command returns failure (#107, #87).
+
+ -- HiFiBerry <support@hifiberry.com>  Mon, 14 Dec 2026 11:04:01 +0100
+
 hifiberry-dsp (1.5.11) stable; urgency=medium
 
   * XmlProfile.samplerate() read only the "samplerate" metadata key, but
