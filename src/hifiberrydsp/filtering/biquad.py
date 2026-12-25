@@ -302,6 +302,7 @@ class Biquad():
         elif definition.startswith("ls:"):
             try:
                 (_ls, f, dbgain, q) = definition.split(":")
+                q = float(q)
             except ValueError:
                 (_ls, f, dbgain) = definition.split(":")
                 q = 0.707
@@ -311,6 +312,7 @@ class Biquad():
         elif definition.startswith("hs:"):
             try:
                 (_ls, f, dbgain, q) = definition.split(":")
+                q = float(q)
             except ValueError:
                 (_ls, f, dbgain) = definition.split(":")
                 q = 0.707
