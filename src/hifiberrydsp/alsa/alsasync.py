@@ -19,6 +19,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 '''
+import ctypes
 import time
 import logging
 import select
@@ -36,6 +37,19 @@ DIRECTION_TO_DSP = 1
 DIRECTION_TO_ALSA = 2
 DIRECTION_TWO_WAY = 3
 
+# dB range of the volume control in 1/100 dB. This has to be the range that
+# percent2amplification() really applies: players that set the volume in dB
+# rely on it, and a wider range makes low volumes too loud.
+VOLUME_DB_MIN = -6000
+VOLUME_DB_MAX = 0
+
+# SNDRV_CTL_TLVT_DB_MINMAX: type, length in bytes, minimum, maximum
+SNDRV_CTL_TLVT_DB_MINMAX = 4
+VOLUME_TLV = (SNDRV_CTL_TLVT_DB_MINMAX, 8,
+              VOLUME_DB_MIN & 0xffffffff, VOLUME_DB_MAX & 0xffffffff)
+
+SND_CTL_ELEM_IFACE_MIXER = 2
+
 ALSA_STATE_FILE = """
 state.sndrpihifiberry {
         control.99 {
@@ -48,15 +62,56 @@ state.sndrpihifiberry {
                         type INTEGER
                         count 2
                         range '0 - 255'
-                        tlv '0000000100000008ffffdcc400000023'
-                        dbmin -9020
-                        dbmax -95
-                        dbvalue.0 -95
-                        dbvalue.1 -95
+                        tlv '%TLV%'
+                        dbmin %DBMIN%
+                        dbmax %DBMAX%
+                        dbvalue.0 %DBMAX%
+                        dbvalue.1 %DBMAX%
                 }
         }
 }
 """
+
+
+def alsa_state(name):
+    '''
+    alsactl state file content that creates the volume control
+    '''
+    tlv = "".join("{:08x}".format(word) for word in VOLUME_TLV)
+    return ALSA_STATE_FILE.replace("%VOLUME%", name) \
+        .replace("%TLV%", tlv) \
+        .replace("%DBMIN%", str(VOLUME_DB_MIN)) \
+        .replace("%DBMAX%", str(VOLUME_DB_MAX))
+
+
+def write_volume_tlv(device, name):
+    '''
+    Set the dB range of an existing user control.
+
+    alsa-restore recreates the control at boot from the saved state, with
+    the dB range it was saved with. Neither pyalsaaudio nor the ALSA command
+    line tools can change it, therefore this calls libasound directly.
+    '''
+    asound = ctypes.CDLL("libasound.so.2")
+    asound.snd_strerror.restype = ctypes.c_char_p
+
+    def check(err):
+        if err < 0:
+            raise OSError(-err, asound.snd_strerror(err).decode())
+
+    ctl = ctypes.c_void_p()
+    elem_id = ctypes.c_void_p()
+    check(asound.snd_ctl_open(ctypes.byref(ctl), device.encode(), 0))
+    try:
+        check(asound.snd_ctl_elem_id_malloc(ctypes.byref(elem_id)))
+        asound.snd_ctl_elem_id_set_interface(elem_id, SND_CTL_ELEM_IFACE_MIXER)
+        asound.snd_ctl_elem_id_set_name(elem_id, name.encode())
+        tlv = (ctypes.c_uint * len(VOLUME_TLV))(*VOLUME_TLV)
+        check(asound.snd_ctl_elem_tlv_write(ctl, elem_id, tlv))
+    finally:
+        if elem_id:
+            asound.snd_ctl_elem_id_free(elem_id)
+        asound.snd_ctl_close(ctl)
 
 
 class AlsaSync(Thread):
@@ -79,6 +134,7 @@ class AlsaSync(Thread):
         self.alsavol = None
         self.softvol = None
         self.mixername = None
+        self.mixerdevice = None
 
         Thread.__init__(self)
 
@@ -95,6 +151,11 @@ class AlsaSync(Thread):
         self.mixer = self.get_dsp_mixer(alsa_control)
         if self.mixer != None:
             logging.debug("using existing ALSA control %s", alsa_control)
+            try:
+                write_volume_tlv(self.mixerdevice, alsa_control)
+            except Exception as e:
+                logging.warning("can't update dB range of ALSA control %s (%s)",
+                                alsa_control, e)
         else:
             try:
                 logging.debug(
@@ -208,7 +269,9 @@ class AlsaSync(Thread):
                 mixers = alsaaudio.mixers(cardindex=i)
                 if [match for match in mixers if mixername in match]:
                     hw_dev = "hw:{0}".format(str(i))
-                    return alsaaudio.Mixer(mixername,device=hw_dev)
+                    mixer = alsaaudio.Mixer(mixername,device=hw_dev)
+                    self.mixerdevice = hw_dev
+                    return mixer
             except Exception:
                 find_card = False
             i+=1
@@ -271,7 +334,7 @@ class AlsaSync(Thread):
     def create_mixer(name):
 
         with tempfile.NamedTemporaryFile(mode='w', dir="/tmp", delete=False) as asoundstate:
-            content = ALSA_STATE_FILE.replace("%VOLUME%", name)
+            content = alsa_state(name)
             logging.debug("asoundstate file %s", content)
             asoundstate.write(content)
             asoundstate.close()
