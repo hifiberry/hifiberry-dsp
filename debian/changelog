@@ -1,3 +1,14 @@
+hifiberry-dsp (1.5.14) stable; urgency=medium
+
+  * The DSPVolume control reported a range of -90.2 to -0.95 dB to ALSA,
+    but the DSP applies 60 dB. Players that set the volume in dB were
+    therefore louder than requested at low volumes. The control now
+    reports -60 to 0 dB, also on devices where it already exists. In these
+    players the same volume setting is now quieter than before, except at
+    full volume (#111, reported in hifiberry/hifiberry-os#684).
+
+ -- HiFiBerry <support@hifiberry.com>  Mon, 28 Dec 2026 09:22:27 +0100
+
 hifiberry-dsp (1.5.13) stable; urgency=medium
 
   * Low and high shelf filters given with a Q value, such as
