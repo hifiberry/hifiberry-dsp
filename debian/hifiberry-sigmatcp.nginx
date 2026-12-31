@@ -4,7 +4,9 @@
 # Proxy DSP Toolkit API requests to the backend service
 location /api/dsptoolkit/ {
     rewrite ^/api/dsptoolkit/(.*) /$1 break;
-    proxy_pass http://localhost:13141;
+    # Not "localhost": nginx cannot look it up, and does not start, while the
+    # network has an IPv6 address but no IPv4 address yet.
+    proxy_pass http://127.0.0.1:13141;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
