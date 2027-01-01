@@ -1,3 +1,11 @@
+hifiberry-dsp (1.5.15) stable; urgency=medium
+
+  * The web interface no longer stays down when it starts while the network
+    has an IPv6 address but no IPv4 address yet: nginx could not look up
+    "localhost" then (#113).
+
+ -- HiFiBerry <support@hifiberry.com>  Fri, 01 Jan 2027 11:19:32 +0100
+
 hifiberry-dsp (1.5.14) stable; urgency=medium
 
   * The DSPVolume control reported a range of -90.2 to -0.95 dB to ALSA,
